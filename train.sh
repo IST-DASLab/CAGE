@@ -83,10 +83,27 @@ export W_BITS=4
 export A_BITS=4
 
 
-# export WANDB_ENTITY=""
+export WANDB_ENTITY="ist"
+# export WANDB_PROJECT="RUSH-GraDe-pretraining"
 export WANDB_PROJECT="CAGE-pretraining"
 
-export NUM_GPUS=8
+if [ -z "${NUM_GPUS}" ]; then
+    if [ -n "${CUDA_VISIBLE_DEVICES}" ]; then
+        export NUM_GPUS=$(echo "${CUDA_VISIBLE_DEVICES}" | tr ',' '\n' | grep -cv '^$')
+        if [ "${NUM_GPUS}" -eq 0 ]; then
+            export NUM_GPUS=1
+        fi
+    elif command -v nvidia-smi &> /dev/null; then
+        export NUM_GPUS=$(nvidia-smi --list-gpus | wc -l)
+        if [ "${NUM_GPUS}" -eq 0 ]; then
+            export NUM_GPUS=1
+        fi
+    else
+        export NUM_GPUS=1
+    fi
+else
+    export NUM_GPUS=1
+fi
 
 export OPT="adamw"
 
@@ -99,7 +116,17 @@ export CAGE_TRACK_STATS=True
 export SEED=0
 export RUN_ID=$RANDOM
 
-
+# Check for dataset directories in order of preference
+if [ -d "/mnt/GPU100localdata/localhome/stabesh/data/quest/" ]; then
+    export DATASETS_DIR="/mnt/GPU100localdata/localhome/stabesh/data/quest/"
+elif [ -d "/dev/shm/stabesh/quest/" ]; then
+    export DATASETS_DIR="/dev/shm/stabesh/quest/"
+elif [ -d "/nfs/scistore19/alistgrp/stabesh/datasets/quest/" ]; then
+    export DATASETS_DIR="/nfs/scistore19/alistgrp/stabesh/datasets/quest/"
+else
+    export DATASETS_DIR="./datasets/"
+fi
+echo "Using datasets from $DATASETS_DIR"
 
 
 for arg in "$@"; do
@@ -111,10 +138,6 @@ for arg in "$@"; do
         export "$key"="$value"
     fi
 done
-
-export DATASETS_DIR="./datasets/"
-echo "Using datasets from $DATASETS_DIR"
-
 
 if [[ -n "${TOKENS}" && "${TOKENS}" =~ ^([0-9]+([.][0-9]+)?)B$ ]]; then
     TOKENS_NUM="${BASH_REMATCH[1]}"
